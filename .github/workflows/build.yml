@@ -1,0 +1,61 @@
+name: Build Nawawi40
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends fakeroot xz-utils
+          curl -fsSL http://archive.ubuntu.com/ubuntu/pool/universe/n/ncurses/libtinfo5_6.3-2_amd64.deb -o /tmp/libtinfo5.deb
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y /tmp/libtinfo5.deb
+          rm /tmp/libtinfo5.deb
+          sudo curl -fsSL https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus7/ldid_linux_x86_64 -o /usr/local/bin/ldid
+          sudo chmod +x /usr/local/bin/ldid
+
+      - name: Setup Theos & iOS 10.3 SDK
+        run: |
+          git clone --recursive https://github.com/theos/theos.git $HOME/theos
+          mkdir -p $HOME/theos/sdks
+          curl -fsSL https://github.com/theos/sdks/releases/latest/download/iPhoneOS10.3.sdk.tar.xz -o /tmp/sdk.tar.xz
+          tar -xf /tmp/sdk.tar.xz -C $HOME/theos/sdks
+          rm /tmp/sdk.tar.xz
+
+      - name: Install Linux iOS toolchain
+        run: |
+          curl -fsSL https://github.com/sbingner/llvm-project/releases/download/v10.0.0-1/linux-ios-arm64e-clang-toolchain.tar.lzma -o /tmp/toolchain.tar.lzma
+          TMP=$(mktemp -d)
+          tar --lzma -xf /tmp/toolchain.tar.lzma -C "$TMP"
+          mkdir -p "$HOME/theos/toolchain/linux/iphone"
+          mv "$TMP/ios-arm64e-clang-toolchain/"* "$HOME/theos/toolchain/linux/iphone/"
+          rm -rf "$TMP" /tmp/toolchain.tar.lzma
+
+      - name: Fix line endings & permissions
+        working-directory: Nawawi40
+        run: |
+          sed -i 's/\r$//' control
+          if [ -f layout/DEBIAN/postinst ]; then
+            sed -i 's/\r$//' layout/DEBIAN/postinst
+            chmod 755 layout/DEBIAN/postinst
+          fi
+
+      - name: Build .deb package
+        working-directory: Nawawi40
+        run: |
+          export THEOS=$HOME/theos
+          make package
+
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nawawi40-deb
+          path: Nawawi40/packages/*.deb
