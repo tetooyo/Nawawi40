@@ -1,0 +1,9 @@
+Package: com.tetooyo.nawawi40
+Name: 40 Hadiths An-Nawawi
+Version: 1.0.0
+Architecture: iphoneos-arm
+Depends: firmware (>= 7.0)
+Description: Offline 40 Hadiths of Imam An-Nawawi (Russian) for iOS 7+
+Maintainer: tetooyo
+Author: tetooyo
+Section: Utilities
